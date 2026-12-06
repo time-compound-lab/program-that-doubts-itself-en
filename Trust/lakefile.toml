@@ -1,0 +1,6 @@
+name = "Trust"
+defaultTargets = ["Trust"]
+
+# The book is about the kernel and core library, so it does not rely on Mathlib
+[[lean_lib]]
+name = "Trust"

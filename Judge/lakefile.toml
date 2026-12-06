@@ -1,0 +1,9 @@
+name = "Judge"
+defaultTargets = ["Challenge", "Solution"]
+
+# 第9章：出題ファイルと解答を comparator で突き合わせる
+[[lean_lib]]
+name = "Challenge"
+
+[[lean_lib]]
+name = "Solution"

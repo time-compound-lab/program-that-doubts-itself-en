@@ -11,6 +11,16 @@ def log2 (n : Nat) : Nat :=
 
 #eval log2 1000
 #print log2
+
+-- recursion that decreases (m, n) lexicographically
+def ack : Nat → Nat → Nat
+  | 0, n => n + 1
+  | m + 1, 0 => ack m 1
+  | m + 1, n + 1 => ack m (ack (m + 1) n)
+termination_by m n => (m, n)
+
+#eval ack 2 3
+
 #print WellFounded
 
 -- decide gets stuck (errors/Err11b.lean)

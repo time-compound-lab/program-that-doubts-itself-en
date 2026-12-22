@@ -66,33 +66,24 @@ def read_expr(d):
     exprs[i] = e
 
 # ---- 2. environment: types and values ----
-env = {}   # name → (level params, type, value/None)
-rules = {}  # recursor name → info
+class Env(dict):
+    def __missing__(self, n):
+        raise TypeError(f"unknown constant: {n}")
 
-def lps(xs):
-    return [names[x] for x in xs]
+env = Env()  # name → (level params, type, value/None)
+rules = {}   # recursor name → info
 
-def load_env():
-    for d in decls:
-        if "inductive" in d:
-            ind = d["inductive"]
-            for t in ind["types"] + ind["ctors"]:
-                env[names[t["name"]]] = (
-                    lps(t["levelParams"]),
-                    exprs[t["type"]], None)
-            for r in ind["recs"]:
-                n = names[r["name"]]
-                env[n] = (lps(r["levelParams"]),
-                          exprs[r["type"]], None)
-                rules[n] = r
-        else:
-            k = next(iter(d))  # def, thm, axiom, etc.
-            v = d[k]
-            val = v.get("value")
-            env[names[v["name"]]] = (
-                lps(v["levelParams"]),
-                exprs[v["type"]],
-                None if val is None else exprs[val])
+def add_const(v, val=None):
+    ups = [names[x] for x in v["levelParams"]]
+    ty = exprs[v["type"]]
+    env[names[v["name"]]] = (ups, ty, val)
+
+def add_inductive(ind):
+    for k in ("types", "ctors", "recs"):
+        for v in ind[k]:
+            add_const(v)
+    for r in ind["recs"]:
+        rules[names[r["name"]]] = r
 
 # ---- 3. computing levels ----
 def level_value(l, s):
@@ -316,23 +307,28 @@ def abstract(e, x, depth=0):
                 abstract(e[2], x, depth + 1))
     return e
 
-# ---- 8. check declarations one at a time ----
+# ---- 8. check one by one; add what passes ----
 def check_all():
     ok = True
     for d in decls:
-        k = next(iter(d))
-        if k == "inductive":
-            continue  # trust inductives (see text)
+        k = next(iter(d))  # def, thm, axiom, etc.
         v = d[k]
-        if "value" not in v:
-            print(f"AXIOM {names[v['name']]}")
+        if k == "inductive":
+            add_inductive(v)  # trusted (see text)
             continue
         n = names[v["name"]]
+        if "value" not in v:
+            add_const(v)
+            print(f"AXIOM {n}")
+            continue
         ty, val = exprs[v["type"]], exprs[v["value"]]
         try:
+            if n in env:
+                raise TypeError("already declared")
             sort_of(ty)
             if not is_def_eq(infer(val), ty):
                 raise TypeError("type/value mismatch")
+            add_const(v, val)
             print(f"OK    {n}")
         except TypeError as err:
             print(f"NG    {n}: {err}")
@@ -341,5 +337,4 @@ def check_all():
 
 if __name__ == "__main__":
     read(sys.argv[1])
-    load_env()
     sys.exit(0 if check_all() else 1)
